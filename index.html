@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chronos Studio — Customizable Clock & Timer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter, JetBrains Mono, Space Grotesk, Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body id="app-body" class="min-h-screen transition-colors duration-500 flex flex-col justify-between selection:bg-cyan-500 selection:text-white overflow-x-hidden bg-slate-950 text-slate-100">
+
+    <!-- Top Navigation / Header -->
+    <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-white/10">
+        <div class="flex items-center gap-3">
+            <div id="brand-badge" class="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-lg">
+                <i data-lucide="clock" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg sm:text-xl tracking-tight">Chronos Studio</h1>
+                <p id="status-subtitle" class="text-xs opacity-60">Synced with System Time</p>
+            </div>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div id="mode-switcher-container" class="flex p-1 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+            <button id="btn-mode-clock" onclick="switchMode('clock')" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 bg-cyan-500 text-slate-950 shadow-md">
+                <i data-lucide="watch" class="w-4 h-4"></i>
+                <span>Clock</span>
+            </button>
+            <button id="btn-mode-timer" onclick="switchMode('timer')" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 opacity-70 hover:opacity-100">
+                <i data-lucide="hourglass" class="w-4 h-4"></i>
+                <span>Countdown</span>
+            </button>
+        </div>
+
+        <!-- Quick Settings Drawer Toggle -->
+        <button id="btn-toggle-settings" onclick="toggleSettingsDrawer()" class="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all flex items-center gap-2 text-sm font-medium" aria-label="Customize Appearance">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+            <span class="hidden sm:inline">Customize</span>
+        </button>
+    </header>
+
+    <!-- Main Content Stage -->
+    <main class="flex-grow flex flex-col items-center justify-center px-4 py-8 w-full max-w-5xl mx-auto relative">
+        
+        <!-- Alert Banner (Hidden by default, replaces alert()) -->
+        <div id="alert-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md p-4 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center justify-between gap-4 transition-all duration-300 bg-rose-950/90 border-rose-500 text-rose-100">
+            <div class="flex items-center gap-3">
+                <div class="p-2 rounded-full bg-rose-500/20 animate-bounce">
+                    <i data-lucide="bell-ring" class="w-6 h-6 text-rose-400"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-base">Countdown Complete!</h3>
+                    <p class="text-xs text-rose-200/80">Your timer has reached zero.</p>
+                </div>
+            </div>
+            <button onclick="dismissAlert()" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-sm transition-colors shadow-lg">
+                Dismiss
+            </button>
+        </div>
+
+        <!-- Clock & Timer Display Card -->
+        <div id="display-card" class="w-full rounded-3xl p-6 sm:p-10 md:p-12 border border-white/10 bg-white/[0.03] backdrop-blur-2xl shadow-2xl flex flex-col items-center justify-center transition-all duration-500 relative overflow-hidden">
+            
+            <!-- Subtle Ambient Glow -->
+            <div id="ambient-glow" class="absolute -top-24 -left-24 w-64 h-64 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none transition-colors duration-700"></div>
+            <div id="ambient-glow-2" class="absolute -bottom-24 -right-24 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none transition-colors duration-700"></div>
+
+            <!-- Visual Container: Analog + Digital -->
+            <div class="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-14 w-full z-10">
+                
+                <!-- Analog Dial Container -->
+                <div id="analog-wrapper" class="relative flex items-center justify-center transition-all duration-500">
+                    <svg id="analog-svg" class="w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 drop-shadow-xl" viewBox="0 0 200 200">
+                        <!-- Outer Ring -->
+                        <circle id="dial-ring" cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="2" class="opacity-20" />
+                        <circle id="dial-progress" cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="590.6" stroke-dashoffset="590.6" stroke-linecap="round" transform="rotate(-90 100 100)" class="text-cyan-400 transition-all duration-300 hidden" />
+                        
+                        <!-- Hour & Minute Ticks Group (Populated via JS) -->
+                        <g id="dial-ticks"></g>
+
+                        <!-- Hour Hand -->
+                        <line id="hand-hour" x1="100" y1="100" x2="100" y2="54" stroke="currentColor" stroke-width="5" stroke-linecap="round" class="transition-transform duration-75" />
+                        
+                        <!-- Minute Hand -->
+                        <line id="hand-minute" x1="100" y1="100" x2="100" y2="32" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" class="transition-transform duration-75" />
+                        
+                        <!-- Second Hand -->
+                        <g id="hand-second-group">
+                            <line id="hand-second" x1="100" y1="116" x2="100" y2="24" stroke="#22d3ee" stroke-width="1.75" stroke-linecap="round" />
+                            <circle cx="100" cy="100" r="3" fill="#22d3ee" />
+                        </g>
+
+                        <!-- Center Cap -->
+                        <circle cx="100" cy="100" r="4.5" fill="currentColor" />
+                    </svg>
+                </div>
+
+                <!-- Digital Readout Container -->
+                <div class="flex flex-col items-center lg:items-start text-center lg:text-left">
+                    <!-- Date / Timer Status Badge -->
+                    <div id="top-meta-pill" class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-medium tracking-wide uppercase mb-4 bg-white/5 border border-white/10 opacity-80">
+                        Friday, Nov 27, 2026
+                    </div>
+
+                    <!-- Main Time Digits -->
+                    <div id="digital-readout" class="font-mono font-bold tracking-tight flex items-baseline justify-center lg:justify-start select-none transition-all duration-300">
+                        <span id="disp-hours" class="text-6xl sm:text-7xl md:text-8xl">09</span>
+                        <span id="colon-1" class="text-5xl sm:text-6xl md:text-7xl mx-1 opacity-60 animate-pulse">:</span>
+                        <span id="disp-minutes" class="text-6xl sm:text-7xl md:text-8xl">07</span>
+                        <span id="seconds-container" class="flex items-baseline">
+                            <span id="colon-2" class="text-5xl sm:text-6xl md:text-7xl mx-1 opacity-60">:</span>
+                            <span id="disp-seconds" class="text-5xl sm:text-6xl md:text-7xl text-cyan-400">00</span>
+                        </span>
+                        <span id="disp-ampm" class="ml-3 text-xl sm:text-2xl md:text-3xl font-semibold uppercase tracking-widest opacity-75">AM</span>
+                    </div>
+
+                    <!-- Countdown Progress Bar (Only visible in Timer mode) -->
+                    <div id="timer-bar-wrapper" class="hidden w-full max-w-md mt-6">
+                        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                            <div id="timer-progress-bar" class="h-full bg-cyan-400 transition-all duration-200 rounded-full" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Controls Section (Switches based on Mode) -->
+            <div class="w-full mt-10 pt-8 border-t border-white/10 z-10">
+                
+                <!-- CLOCK MODE CONTROLS -->
+                <div id="controls-clock" class="flex flex-col md:flex-row items-center justify-between gap-6">
+                    <!-- Custom Start Time Input Form -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider opacity-60 mr-1">Set Custom Time:</span>
+                        <div class="flex items-center gap-1.5 bg-black/20 p-1.5 rounded-2xl border border-white/10">
+                            <input type="number" id="input-clock-h" min="0" max="23" placeholder="HH" aria-label="Hours" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                            <span class="opacity-50 font-bold">:</span>
+                            <input type="number" id="input-clock-m" min="0" max="59" placeholder="MM" aria-label="Minutes" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                            <span class="opacity-50 font-bold">:</span>
+                            <input type="number" id="input-clock-s" min="0" max="59" placeholder="SS" aria-label="Seconds" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                        </div>
+                        <button id="btn-apply-clock" onclick="applyCustomClockTime()" class="px-4 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition-all shadow-md active:scale-95">
+                            Set Time
+                        </button>
+                    </div>
+
+                    <!-- Sync & Format Toggles -->
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button id="btn-sync-system" onclick="syncSystemTime()" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-medium transition-all flex items-center gap-2 active:scale-95">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            <span>Sync Real-Time</span>
+                        </button>
+                        <button id="btn-toggle-format" onclick="toggleHourFormat()" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-semibold transition-all min-w-[96px] active:scale-95">
+                            12H / 24H
+                        </button>
+                    </div>
+                </div>
+
+                <!-- COUNTDOWN TIMER MODE CONTROLS -->
+                <div id="controls-timer" class="hidden flex flex-col gap-6">
+                    <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+                        
+                        <!-- Timer Duration Inputs -->
+                        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider opacity-60 mr-1">Duration:</span>
+                            <div class="flex items-center gap-1.5 bg-black/20 p-1.5 rounded-2xl border border-white/10">
+                                <div class="flex flex-col items-center">
+                                    <input type="number" id="input-timer-h" min="0" max="99" value="0" aria-label="Timer Hours" onchange="updateTimerFromInputs()" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                                    <span class="text-[10px] opacity-50 mt-0.5">HRS</span>
+                                </div>
+                                <span class="opacity-50 font-bold mb-3">:</span>
+                                <div class="flex flex-col items-center">
+                                    <input type="number" id="input-timer-m" min="0" max="59" value="5" aria-label="Timer Minutes" onchange="updateTimerFromInputs()" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                                    <span class="text-[10px] opacity-50 mt-0.5">MIN</span>
+                                </div>
+                                <span class="opacity-50 font-bold mb-3">:</span>
+                                <div class="flex flex-col items-center">
+                                    <input type="number" id="input-timer-s" min="0" max="59" value="0" aria-label="Timer Seconds" onchange="updateTimerFromInputs()" class="w-14 sm:w-16 text-center py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-cyan-400 font-mono text-base">
+                                    <span class="text-[10px] opacity-50 mt-0.5">SEC</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Playback Controls -->
+                        <div class="flex items-center gap-3">
+                            <button id="btn-timer-start" onclick="toggleTimerStartPause()" class="px-6 py-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-lg flex items-center gap-2 min-w-[125px] justify-center active:scale-95">
+                                <i id="icon-timer-play" data-lucide="play" class="w-4 h-4 fill-current"></i>
+                                <span id="label-timer-play">Start</span>
+                            </button>
+                            <button id="btn-timer-reset" onclick="resetTimer()" class="px-4 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-sm transition-all flex items-center gap-2 active:scale-95">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                <span>Reset</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Presets -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+                        <span class="text-xs opacity-50 mr-1">Quick Presets:</span>
+                        <button onclick="setTimerPreset(0, 1, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">1m</button>
+                        <button onclick="setTimerPreset(0, 5, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">5m</button>
+                        <button onclick="setTimerPreset(0, 10, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">10m</button>
+                        <button onclick="setTimerPreset(0, 15, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">15m</button>
+                        <button onclick="setTimerPreset(0, 25, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">25m Pomodoro</button>
+                        <button onclick="setTimerPreset(1, 0, 0)" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono transition-colors">1h</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customization Panel (Collapsible Drawer) -->
+        <div id="settings-drawer" class="hidden w-full mt-6 rounded-3xl p-6 sm:p-8 border border-white/10 bg-white/[0.04] backdrop-blur-2xl shadow-xl transition-all duration-300">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <i data-lucide="palette" class="w-5 h-5 text-cyan-400"></i>
+                    <span>Appearance & Display Settings</span>
+                </h2>
+                <button onclick="toggleSettingsDrawer()" class="p-1.5 rounded-lg hover:bg-white/10 opacity-70 hover:opacity-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Theme Selection -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider opacity-60 mb-3">Color Theme</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="applyTheme('neon')" id="theme-btn-neon" class="p-3 rounded-xl border border-cyan-500 bg-slate-900 text-cyan-400 text-xs font-semibold flex items-center gap-2 transition-all">
+                            <span class="w-3 h-3 rounded-full bg-cyan-400"></span> Neon Cyber
+                        </button>
+                        <button onclick="applyTheme('minimal')" id="theme-btn-minimal" class="p-3 rounded-xl border border-white/10 bg-zinc-900 text-zinc-200 text-xs font-semibold flex items-center gap-2 transition-all">
+                            <span class="w-3 h-3 rounded-full bg-zinc-400"></span> Minimal Dark
+                        </button>
+                        <button onclick="applyTheme('light')" id="theme-btn-light" class="p-3 rounded-xl border border-white/10 bg-stone-100 text-stone-900 text-xs font-semibold flex items-center gap-2 transition-all">
+                            <span class="w-3 h-3 rounded-full bg-blue-600"></span> Classic Light
+                        </button>
+                        <button onclick="applyTheme('amber')" id="theme-btn-amber" class="p-3 rounded-xl border border-white/10 bg-stone-950 text-amber-400 text-xs font-semibold flex items-center gap-2 transition-all">
+                            <span class="w-3 h-3 rounded-full bg-amber-500"></span> Warm Amber
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Typography Selection -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider opacity-60 mb-3">Clock Font Style</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="applyFont('font-mono')" id="font-btn-mono" class="p-3 rounded-xl border border-cyan-500/50 bg-white/5 text-xs font-mono font-semibold transition-all">
+                            JetBrains Mono
+                        </button>
+                        <button onclick="applyFont('font-sans')" id="font-btn-sans" class="p-3 rounded-xl border border-white/10 bg-white/5 text-xs font-sans font-semibold transition-all">
+                            Modern Inter
+                        </button>
+                        <button onclick="applyFont('font-display')" id="font-btn-display" class="p-3 rounded-xl border border-white/10 bg-white/5 text-xs font-display font-semibold transition-all">
+                            Space Grotesk
+                        </button>
+                        <button onclick="applyFont('font-serif')" id="font-btn-serif" class="p-3 rounded-xl border border-white/10 bg-white/5 text-xs font-serif font-semibold transition-all">
+                            Editorial Serif
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Visibility Toggles -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider opacity-60 mb-3">Display Elements</label>
+                    <div class="space-y-3">
+                        <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition-colors">
+                            <span class="text-sm font-medium">Show Analog Dial</span>
+                            <input type="checkbox" id="toggle-analog" checked onchange="toggleAnalogVisibility()" class="w-4 h-4 accent-cyan-500 rounded cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition-colors">
+                            <span class="text-sm font-medium">Show Seconds</span>
+                            <input type="checkbox" id="toggle-seconds" checked onchange="toggleSecondsVisibility()" class="w-4 h-4 accent-cyan-500 rounded cursor-pointer">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full max-w-6xl mx-auto px-6 py-4 text-center text-xs opacity-50">
+        Chronos Studio • Precision Timekeeping & Countdown Utility
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // --- State Management ---
+        const state = {
+            mode: 'clock', // 'clock' | 'timer'
+            is24Hour: false,
+            showAnalog: true,
+            showSeconds: true,
+            theme: 'neon',
+            font: 'font-mono',
+            
+            // Clock Mode State
+            useCustomClock: false,
+            customTimeOffsetMs: 0, // Difference between custom time and Date.now()
+            
+            // Countdown Timer State
+            timerTotalSeconds: 300, // Default 5 minutes
+            timerRemainingSeconds: 300,
+            timerRunning: false,
+            timerEndTime: null,
+            alarmInterval: null
+        };
+
+        // --- Theme Definitions ---
+        const themes = {
+            neon: {
+                body: 'bg-slate-950 text-slate-100',
+                card: 'bg-white/[0.03] border-white/10',
+                accentText: 'text-cyan-400',
+                accentBg: 'bg-cyan-500 text-slate-950 hover:bg-cyan-400',
+                badge: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+                glow1: 'bg-cyan-500/15',
+                glow2: 'bg-blue-500/15',
+                secondHand: '#22d3ee',
+                progressStroke: 'text-cyan-400',
+                progressBar: 'bg-cyan-400'
+            },
+            minimal: {
+                body: 'bg-zinc-950 text-zinc-100',
+                card: 'bg-zinc-900/60 border-zinc-800',
+                accentText: 'text-zinc-300',
+                accentBg: 'bg-zinc-100 text-zinc-950 hover:bg-white',
+                badge: 'bg-zinc-800 text-zinc-200 border-zinc-700',
+                glow1: 'bg-zinc-500/10',
+                glow2: 'bg-zinc-400/5',
+                secondHand: '#f4f4f5',
+                progressStroke: 'text-zinc-200',
+                progressBar: 'bg-zinc-200'
+            },
+            light: {
+                body: 'bg-stone-100 text-stone-900',
+                card: 'bg-white/80 border-stone-200 shadow-xl',
+                accentText: 'text-blue-600',
+                accentBg: 'bg-blue-600 text-white hover:bg-blue-500',
+                badge: 'bg-blue-600/10 text-blue-700 border-blue-600/20',
+                glow1: 'bg-blue-400/15',
+                glow2: 'bg-sky-300/20',
+                secondHand: '#2563eb',
+                progressStroke: 'text-blue-600',
+                progressBar: 'bg-blue-600'
+            },
+            amber: {
+                body: 'bg-stone-950 text-amber-50',
+                card: 'bg-amber-950/15 border-amber-500/20',
+                accentText: 'text-amber-400',
+                accentBg: 'bg-amber-500 text-stone-950 hover:bg-amber-400',
+                badge: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+                glow1: 'bg-amber-500/15',
+                glow2: 'bg-orange-600/15',
+                secondHand: '#fbbf24',
+                progressStroke: 'text-amber-400',
+                progressBar: 'bg-amber-400'
+            }
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            generateAnalogDialTicks();
+            applyTheme('neon');
+            requestAnimationFrame(mainLoop);
+        });
+
+        // --- Generate SVG Dial Ticks ---
+        function generateAnalogDialTicks() {
+            const ticksGroup = document.getElementById('dial-ticks');
+            ticksGroup.innerHTML = '';
+            for (let i = 0; i < 60; i++) {
+                const isHour = i % 5 === 0;
+                const angle = i * 6;
+                const y1 = isHour ? 12 : 14;
+                const y2 = isHour ? 22 : 18;
+                const strokeWidth = isHour ? 2.5 : 1;
+                const opacity = isHour ? 0.8 : 0.3;
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', '100');
+                line.setAttribute('y1', y1);
+                line.setAttribute('x2', '100');
+                line.setAttribute('y2', y2);
+                line.setAttribute('stroke', 'currentColor');
+                line.setAttribute('stroke-width', strokeWidth);
+                line.setAttribute('stroke-linecap', 'round');
+                line.setAttribute('opacity', opacity);
+                line.setAttribute('transform', `rotate(${angle} 100 100)`);
+                ticksGroup.appendChild(line);
+            }
+        }
+
+        // --- Main Animation & Timekeeping Loop ---
+        function mainLoop() {
+            if (state.mode === 'clock') {
+                updateClockDisplay();
+            } else {
+                updateTimerDisplay();
+            }
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- Clock Logic ---
+        function getCurrentClockDate() {
+            if (state.useCustomClock) {
+                return new Date(Date.now() + state.customTimeOffsetMs);
+            }
+            return new Date();
+        }
+
+        function updateClockDisplay() {
+            const now = getCurrentClockDate();
+            let hours = now.getHours();
+            const minutes = now.getMinutes();
+            const seconds = now.getSeconds();
+            const ms = now.getMilliseconds();
+
+            // Update Date Pill
+            const options = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
+            document.getElementById('top-meta-pill').textContent = now.toLocaleDateString('en-US', options);
+
+            // Format 12H vs 24H
+            const ampmEl = document.getElementById('disp-ampm');
+            if (state.is24Hour) {
+                ampmEl.classList.add('hidden');
+            } else {
+                ampmEl.classList.remove('hidden');
+                ampmEl.textContent = hours >= 12 ? 'PM' : 'AM';
+                hours = hours % 12;
+                hours = hours ? hours : 12; // 0 becomes 12
+            }
+
+            // Update Digital Digits
+            document.getElementById('disp-hours').textContent = String(hours).padStart(2, '0');
+            document.getElementById('disp-minutes').textContent = String(minutes).padStart(2, '0');
+            document.getElementById('disp-seconds').textContent = String(seconds).padStart(2, '0');
+
+            // Update Analog Hands smoothly
+            const smoothSec = seconds + ms / 1000;
+            const smoothMin = minutes + smoothSec / 60;
+            const smoothHour = (now.getHours() % 12) + smoothMin / 60;
+
+            document.getElementById('hand-second-group').setAttribute('transform', `rotate(${smoothSec * 6} 100 100)`);
+            document.getElementById('hand-minute').setAttribute('transform', `rotate(${smoothMin * 6} 100 100)`);
+            document.getElementById('hand-hour').setAttribute('transform', `rotate(${smoothHour * 30} 100 100)`);
+        }
+
+        function applyCustomClockTime() {
+            const hInput = parseInt(document.getElementById('input-clock-h').value, 10);
+            const mInput = parseInt(document.getElementById('input-clock-m').value, 10);
+            const sInput = parseInt(document.getElementById('input-clock-s').value, 10);
+
+            const now = new Date();
+            const target = new Date(now);
+            if (!isNaN(hInput)) target.setHours(Math.min(23, Math.max(0, hInput)));
+            if (!isNaN(mInput)) target.setMinutes(Math.min(59, Math.max(0, mInput)));
+            if (!isNaN(sInput)) target.setSeconds(Math.min(59, Math.max(0, sInput)));
+            target.setMilliseconds(0);
+
+            state.customTimeOffsetMs = target.getTime() - Date.now();
+            state.useCustomClock = true;
+            document.getElementById('status-subtitle').textContent = 'Running Custom Start Time';
+        }
+
+        function syncSystemTime() {
+            state.useCustomClock = false;
+            state.customTimeOffsetMs = 0;
+            document.getElementById('input-clock-h').value = '';
+            document.getElementById('input-clock-m').value = '';
+            document.getElementById('input-clock-s').value = '';
+            document.getElementById('status-subtitle').textContent = 'Synced with System Time';
+        }
+
+        function toggleHourFormat() {
+            state.is24Hour = !state.is24Hour;
+            document.getElementById('btn-toggle-format').textContent = state.is24Hour ? '24-Hour' : '12-Hour';
+        }
+
+        // --- Countdown Timer Logic ---
+        function updateTimerFromInputs() {
+            if (state.timerRunning) return;
+            const h = Math.max(0, parseInt(document.getElementById('input-timer-h').value, 10) || 0);
+            const m = Math.min(59, Math.max(0, parseInt(document.getElementById('input-timer-m').value, 10) || 0));
+            const s = Math.min(59, Math.max(0, parseInt(document.getElementById('input-timer-s').value, 10) || 0));
+
+            document.getElementById('input-timer-h').value = h;
+            document.getElementById('input-timer-m').value = m;
+            document.getElementById('input-timer-s').value = s;
+
+            const total = h * 3600 + m * 60 + s;
+            state.timerTotalSeconds = total > 0 ? total : 1;
+            state.timerRemainingSeconds = total;
+        }
+
+        function setTimerPreset(h, m, s) {
+            pauseTimer();
+            document.getElementById('input-timer-h').value = h;
+            document.getElementById('input-timer-m').value = m;
+            document.getElementById('input-timer-s').value = s;
+            updateTimerFromInputs();
+        }
+
+        function toggleTimerStartPause() {
+            if (state.timerRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function startTimer() {
+            if (state.timerRemainingSeconds <= 0) {
+                updateTimerFromInputs();
+                if (state.timerRemainingSeconds <= 0) return;
+            }
+            dismissAlert();
+            state.timerRunning = true;
+            state.timerEndTime = Date.now() + state.timerRemainingSeconds * 1000;
+            updatePlayButtonUI(true);
+            document.getElementById('top-meta-pill').textContent = 'Countdown Active';
+        }
+
+        function pauseTimer() {
+            if (!state.timerRunning) return;
+            state.timerRunning = false;
+            state.timerRemainingSeconds = Math.max(0, (state.timerEndTime - Date.now()) / 1000);
+            updatePlayButtonUI(false);
+            document.getElementById('top-meta-pill').textContent = 'Countdown Paused';
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            dismissAlert();
+            updateTimerFromInputs();
+            document.getElementById('top-meta-pill').textContent = 'Countdown Ready';
+        }
+
+        function updatePlayButtonUI(isPlaying) {
+            const label = document.getElementById('label-timer-play');
+            const icon = document.getElementById('icon-timer-play');
+            label.textContent = isPlaying ? 'Pause' : 'Start';
+            icon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
+            lucide.createIcons();
+        }
+
+        function updateTimerDisplay() {
+            if (state.timerRunning) {
+                const remainingMs = state.timerEndTime - Date.now();
+                if (remainingMs <= 0) {
+                    state.timerRemainingSeconds = 0;
+                    state.timerRunning = false;
+                    updatePlayButtonUI(false);
+                    document.getElementById('top-meta-pill').textContent = 'Time Expired';
+                    triggerTimerAlert();
+                } else {
+                    state.timerRemainingSeconds = remainingMs / 1000;
+                }
+            }
+
+            const ceilSeconds = Math.ceil(state.timerRemainingSeconds);
+            const hrs = Math.floor(ceilSeconds / 3600);
+            const mins = Math.floor((ceilSeconds % 3600) / 60);
+            const secs = ceilSeconds % 60;
+
+            document.getElementById('disp-ampm').classList.add('hidden');
+            document.getElementById('disp-hours').textContent = String(hrs).padStart(2, '0');
+            document.getElementById('disp-minutes').textContent = String(mins).padStart(2, '0');
+            document.getElementById('disp-seconds').textContent = String(secs).padStart(2, '0');
+
+            // Update Progress Bars (Linear + SVG Ring)
+            const ratio = state.timerTotalSeconds > 0 ? Math.max(0, Math.min(1, state.timerRemainingSeconds / state.timerTotalSeconds)) : 0;
+            document.getElementById('timer-progress-bar').style.width = `${ratio * 100}%`;
+
+            const circumference = 590.6;
+            const offset = circumference * (1 - ratio);
+            document.getElementById('dial-progress').setAttribute('stroke-dashoffset', offset);
+
+            // Sync Analog Hands to represent countdown time
+            const secAngle = (state.timerRemainingSeconds % 60) * 6;
+            const minAngle = ((state.timerRemainingSeconds / 60) % 60) * 6;
+            const hrAngle = ((state.timerRemainingSeconds / 3600) % 12) * 30;
+
+            document.getElementById('hand-second-group').setAttribute('transform', `rotate(${secAngle} 100 100)`);
+            document.getElementById('hand-minute').setAttribute('transform', `rotate(${minAngle} 100 100)`);
+            document.getElementById('hand-hour').setAttribute('transform', `rotate(${hrAngle} 100 100)`);
+        }
+
+        // --- Web Audio API Chime & Visual Alert ---
+        function playChimeSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+
+                // Pleasant 3-note arpeggio chime
+                const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                freqs.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.2, now + idx * 0.14 + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.7);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.75);
+                });
+            } catch (e) {
+                console.warn('Web Audio API blocked or unavailable:', e);
+            }
+        }
+
+        function triggerTimerAlert() {
+            const banner = document.getElementById('alert-banner');
+            const card = document.getElementById('display-card');
+            banner.classList.remove('hidden');
+            card.classList.add('ring-4', 'ring-rose-500/60');
+
+            playChimeSound();
+            clearInterval(state.alarmInterval);
+            state.alarmInterval = setInterval(playChimeSound, 2200);
+        }
+
+        function dismissAlert() {
+            const banner = document.getElementById('alert-banner');
+            const card = document.getElementById('display-card');
+            banner.classList.add('hidden');
+            card.classList.remove('ring-4', 'ring-rose-500/60');
+            clearInterval(state.alarmInterval);
+        }
+
+        // --- Mode Switching ---
+        function switchMode(newMode) {
+            state.mode = newMode;
+            const btnClock = document.getElementById('btn-mode-clock');
+            const btnTimer = document.getElementById('btn-mode-timer');
+            const controlsClock = document.getElementById('controls-clock');
+            const controlsTimer = document.getElementById('controls-timer');
+            const timerBar = document.getElementById('timer-bar-wrapper');
+            const dialProgress = document.getElementById('dial-progress');
+            const t = themes[state.theme];
+
+            if (newMode === 'clock') {
+                btnClock.className = `px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 shadow-md ${t.accentBg}`;
+                btnTimer.className = `px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 opacity-70 hover:opacity-100`;
+                controlsClock.classList.remove('hidden');
+                controlsTimer.classList.add('hidden');
+                timerBar.classList.add('hidden');
+                dialProgress.classList.add('hidden');
+                document.getElementById('colon-1').classList.add('animate-pulse');
+                document.getElementById('status-subtitle').textContent = state.useCustomClock ? 'Running Custom Start Time' : 'Synced with System Time';
+            } else {
+                btnTimer.className = `px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 shadow-md ${t.accentBg}`;
+                btnClock.className = `px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center gap-2 opacity-70 hover:opacity-100`;
+                controlsClock.classList.add('hidden');
+                controlsTimer.classList.remove('hidden');
+                timerBar.classList.remove('hidden');
+                dialProgress.classList.remove('hidden');
+                document.getElementById('colon-1').classList.remove('animate-pulse');
+                document.getElementById('top-meta-pill').textContent = state.timerRunning ? 'Countdown Active' : 'Countdown Ready';
+                document.getElementById('status-subtitle').textContent = 'Countdown Timer Mode';
+            }
+        }
+
+        // --- Customization Controls ---
+        function toggleSettingsDrawer() {
+            const drawer = document.getElementById('settings-drawer');
+            drawer.classList.toggle('hidden');
+        }
+
+        function applyTheme(themeKey) {
+            state.theme = themeKey;
+            const t = themes[themeKey];
+
+            // Body & Card
+            document.getElementById('app-body').className = `min-h-screen transition-colors duration-500 flex flex-col justify-between overflow-x-hidden ${t.body}`;
+            document.getElementById('display-card').className = `w-full rounded-3xl p-6 sm:p-10 md:p-12 border backdrop-blur-2xl flex flex-col items-center justify-center transition-all duration-500 relative overflow-hidden ${t.card}`;
+
+            // Brand Badge & Accents
+            document.getElementById('brand-badge').className = `p-2.5 rounded-xl border shadow-lg ${t.badge}`;
+            document.getElementById('disp-seconds').className = `text-5xl sm:text-6xl md:text-7xl ${t.accentText}`;
+            document.getElementById('hand-second').setAttribute('stroke', t.secondHand);
+            document.getElementById('hand-second-group').querySelector('circle').setAttribute('fill', t.secondHand);
+
+            // Progress indicators
+            document.getElementById('dial-progress').setAttribute('class', `transition-all duration-300 ${t.progressStroke} ${state.mode === 'timer' ? '' : 'hidden'}`);
+            document.getElementById('timer-progress-bar').className = `h-full transition-all duration-200 rounded-full ${t.progressBar}`;
+
+            // Ambient Glows
+            document.getElementById('ambient-glow').className = `absolute -top-24 -left-24 w-64 h-64 rounded-full blur-3xl pointer-events-none transition-colors duration-700 ${t.glow1}`;
+            document.getElementById('ambient-glow-2').className = `absolute -bottom-24 -right-24 w-64 h-64 rounded-full blur-3xl pointer-events-none transition-colors duration-700 ${t.glow2}`;
+
+            // Primary Action Buttons
+            document.getElementById('btn-apply-clock').className = `px-4 py-3 rounded-xl font-semibold text-sm transition-all shadow-md active:scale-95 ${t.accentBg}`;
+            document.getElementById('btn-timer-start').className = `px-6 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg flex items-center gap-2 min-w-[125px] justify-center active:scale-95 ${t.accentBg}`;
+
+            // Light theme border contrast adjustments
+            const isLight = themeKey === 'light';
+            const borderClass = isLight ? 'border-stone-300' : 'border-white/10';
+            const subtleBgClass = isLight ? 'bg-stone-200/70' : 'bg-white/5';
+
+            document.querySelector('header').className = `w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4 border-b ${borderClass}`;
+            document.getElementById('mode-switcher-container').className = `flex p-1 rounded-2xl border backdrop-blur-md ${subtleBgClass} ${borderClass}`;
+            document.getElementById('settings-drawer').className = `${document.getElementById('settings-drawer').classList.contains('hidden') ? 'hidden' : ''} w-full mt-6 rounded-3xl p-6 sm:p-8 border backdrop-blur-2xl shadow-xl transition-all duration-300 ${isLight ? 'bg-white/90 border-stone-200' : 'bg-white/[0.04] border-white/10'}`;
+
+            // Re-apply active mode button styling
+            switchMode(state.mode);
+        }
+
+        function applyFont(fontClass) {
+            state.font = fontClass;
+            const readout = document.getElementById('digital-readout');
+            readout.classList.remove('font-mono', 'font-sans', 'font-display', 'font-serif');
+            readout.classList.add(fontClass);
+
+            // Highlight active font button
+            ['mono', 'sans', 'display', 'serif'].forEach(f => {
+                const btn = document.getElementById(`font-btn-${f}`);
+                if (`font-${f}` === fontClass) {
+                    btn.classList.add('border-cyan-500', 'ring-2', 'ring-cyan-500/30');
+                } else {
+                    btn.classList.remove('border-cyan-500', 'ring-2', 'ring-cyan-500/30');
+                }
+            });
+        }
+
+        function toggleAnalogVisibility() {
+            state.showAnalog = document.getElementById('toggle-analog').checked;
+            const wrapper = document.getElementById('analog-wrapper');
+            if (state.showAnalog) {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
+            }
+        }
+
+        function toggleSecondsVisibility() {
+            state.showSeconds = document.getElementById('toggle-seconds').checked;
+            const secContainer = document.getElementById('seconds-container');
+            const secHand = document.getElementById('hand-second-group');
+            if (state.showSeconds) {
+                secContainer.classList.remove('hidden');
+                secHand.classList.remove('hidden');
+            } else {
+                secContainer.classList.add('hidden');
+                secHand.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
